@@ -30,5 +30,5 @@ visible consequence. Rules and match files stay untouched; only the view, its CS
    new version passes both and has no more late frames than the old.
 6. **Prove it.** `npm test`, `npm run smoke`, then `node scripts/live-p2p.mjs http://localhost:8000/` (real room, real
    WebRTC). *Done when* all three pass; a test changed on purpose is named in the report.
-7. **Show it.** Re-encode the clip and poster into `assets/gameplay/`, update the README and run `graphify update .`.
+7. **Show it.** Re-encode the clip and poster into `assets/gameplay/`, run `scripts/make-previews.sh <id>`, update the README and run `graphify update .`.
    Report what is different, what was measured, and what was not checked.

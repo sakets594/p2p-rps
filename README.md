@@ -4,23 +4,23 @@ Frontend-only multiplayer games. No game server, no backend, no cost. Fourteen t
 Rock Paper Scissors, Cup Pong, Tic-Tac-Toe, Connect Four, Dots and Boxes, Memory Match, Battleship,
 Hangman, Trivia Duel, Draw & Guess, Blind Draw, Emoji Charades, Light Cycles and Quick Draw. A catalog entry with `status: 'soon'` shows as a "Soon" placeholder.
 
-[![Watch the 20-second launch video](assets/brag/brag.jpg)](assets/brag/brag.mp4)
+[![20-second launch video](assets/brag/brag.webp)](https://sakets594.github.io/p2p-rps/assets/brag/brag.mp4)
 
-*20-second launch video, made with the [brag](https://github.com/latent-spaces/brag) skill. Click the picture to play it.*
+*20-second launch video, made with the [brag](https://github.com/latent-spaces/brag) skill. Click it to watch with sound.*
 
 ### Gameplay
 
-Both players' screens side by side, played by bots (`preview/game-demo.html`). Click a picture to play the clip.
+Both players' screens side by side, played by bots (`preview/game-demo.html`). Previews play at double speed; click one for the full clip.
 
 | | |
 | --- | --- |
-| **Light Cycles**<br>[![Light Cycles gameplay](assets/gameplay/tron.jpg)](assets/gameplay/tron.mp4) | **Quick Draw**<br>[![Quick Draw gameplay](assets/gameplay/quick-draw.jpg)](assets/gameplay/quick-draw.mp4) |
-| **Draw & Guess**<br>[![Draw & Guess gameplay](assets/gameplay/draw-guess.jpg)](assets/gameplay/draw-guess.mp4) | **Blind Draw**<br>[![Blind Draw gameplay](assets/gameplay/blind-draw.jpg)](assets/gameplay/blind-draw.mp4) |
-| **Emoji Charades**<br>[![Emoji Charades gameplay](assets/gameplay/emoji-charades.jpg)](assets/gameplay/emoji-charades.mp4) | **Rock Paper Scissors**<br>[![Rock Paper Scissors gameplay](assets/gameplay/rps.jpg)](assets/gameplay/rps.mp4) |
-| **Cup Pong**<br>[![Cup Pong gameplay](assets/gameplay/cup-pong.jpg)](assets/gameplay/cup-pong.mp4) | **Tic-Tac-Toe**<br>[![Tic-Tac-Toe gameplay](assets/gameplay/tic-tac-toe.jpg)](assets/gameplay/tic-tac-toe.mp4) |
-| **Connect Four**<br>[![Connect Four gameplay](assets/gameplay/connect-four.jpg)](assets/gameplay/connect-four.mp4) | **Dots and Boxes**<br>[![Dots and Boxes gameplay](assets/gameplay/dots-and-boxes.jpg)](assets/gameplay/dots-and-boxes.mp4) |
-| **Memory Match**<br>[![Memory Match gameplay](assets/gameplay/memory-match.jpg)](assets/gameplay/memory-match.mp4) | **Battleship**<br>[![Battleship gameplay](assets/gameplay/battleship.jpg)](assets/gameplay/battleship.mp4) |
-| **Hangman**<br>[![Hangman gameplay](assets/gameplay/hangman.jpg)](assets/gameplay/hangman.mp4) | **Trivia Duel**<br>[![Trivia Duel gameplay](assets/gameplay/trivia-duel.jpg)](assets/gameplay/trivia-duel.mp4) |
+| **Light Cycles**<br>[![Light Cycles gameplay](assets/gameplay/previews/tron.webp)](https://sakets594.github.io/p2p-rps/assets/gameplay/tron.mp4) | **Quick Draw**<br>[![Quick Draw gameplay](assets/gameplay/previews/quick-draw.webp)](https://sakets594.github.io/p2p-rps/assets/gameplay/quick-draw.mp4) |
+| **Draw & Guess**<br>[![Draw & Guess gameplay](assets/gameplay/previews/draw-guess.webp)](https://sakets594.github.io/p2p-rps/assets/gameplay/draw-guess.mp4) | **Blind Draw**<br>[![Blind Draw gameplay](assets/gameplay/previews/blind-draw.webp)](https://sakets594.github.io/p2p-rps/assets/gameplay/blind-draw.mp4) |
+| **Emoji Charades**<br>[![Emoji Charades gameplay](assets/gameplay/previews/emoji-charades.webp)](https://sakets594.github.io/p2p-rps/assets/gameplay/emoji-charades.mp4) | **Rock Paper Scissors**<br>[![Rock Paper Scissors gameplay](assets/gameplay/previews/rps.webp)](https://sakets594.github.io/p2p-rps/assets/gameplay/rps.mp4) |
+| **Cup Pong**<br>[![Cup Pong gameplay](assets/gameplay/previews/cup-pong.webp)](https://sakets594.github.io/p2p-rps/assets/gameplay/cup-pong.mp4) | **Tic-Tac-Toe**<br>[![Tic-Tac-Toe gameplay](assets/gameplay/previews/tic-tac-toe.webp)](https://sakets594.github.io/p2p-rps/assets/gameplay/tic-tac-toe.mp4) |
+| **Connect Four**<br>[![Connect Four gameplay](assets/gameplay/previews/connect-four.webp)](https://sakets594.github.io/p2p-rps/assets/gameplay/connect-four.mp4) | **Dots and Boxes**<br>[![Dots and Boxes gameplay](assets/gameplay/previews/dots-and-boxes.webp)](https://sakets594.github.io/p2p-rps/assets/gameplay/dots-and-boxes.mp4) |
+| **Memory Match**<br>[![Memory Match gameplay](assets/gameplay/previews/memory-match.webp)](https://sakets594.github.io/p2p-rps/assets/gameplay/memory-match.mp4) | **Battleship**<br>[![Battleship gameplay](assets/gameplay/previews/battleship.webp)](https://sakets594.github.io/p2p-rps/assets/gameplay/battleship.mp4) |
+| **Hangman**<br>[![Hangman gameplay](assets/gameplay/previews/hangman.webp)](https://sakets594.github.io/p2p-rps/assets/gameplay/hangman.mp4) | **Trivia Duel**<br>[![Trivia Duel gameplay](assets/gameplay/previews/trivia-duel.webp)](https://sakets594.github.io/p2p-rps/assets/gameplay/trivia-duel.mp4) |
 
 ### Skins
 

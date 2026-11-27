@@ -32,6 +32,7 @@ first. Pick a game whose rules differ from the 14 already in `js/games.js`.
    ending. *Done when* that skill's steps are done.
 6. **Check.** Run the `game-check` skill's layout, speed and sound checks for this game. *Done when* each passes or its
    warnings are explained.
-7. **Show it.** Clip and poster into `assets/gameplay/<id>.mp4` and `.jpg`, a row in the README's Gameplay table, its
+7. **Show it.** Clip and poster into `assets/gameplay/<id>.mp4` and `.jpg`, `scripts/make-previews.sh <id>` for the
+   README's looping preview, a row in the README's Gameplay table (copy an existing row's shape), its
    skins in the README's Skins section, then `graphify update .`. *Done when* the README shows the game, and the
    report lists what was tested and what was not.
