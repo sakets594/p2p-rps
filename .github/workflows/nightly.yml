@@ -38,8 +38,8 @@ jobs:
             const r = JSON.parse(fs.readFileSync(f, "utf8"));
             let md = "## Speed (headless Firefox, software drawing)\n\n| Game | Normal late % | Retina late % | Longest (normal) |\n|---|---|---|---|\n";
             for (const g of r.screens.normal.results) {
-              const x = r.screens.retina.results.find((y) => y.id === g.id);
-              md += `| ${g.id} | ${g.late} | ${x?.late ?? "?"} | ${g.longest} ms |\n`;
+              const x = r.screens.retina.results.find((y) => y.game === g.game);
+              md += `| ${g.game} | ${g.late} | ${x?.late ?? "?"} | ${g.longest} ms |\n`;
             }
             fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, md);'
       - uses: actions/cache/save@v4

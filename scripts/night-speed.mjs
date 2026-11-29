@@ -117,7 +117,7 @@ const BY_CHANGE = process.env.JUDGE === 'change';
 const rows = [];
 for (const [screen, data] of Object.entries(screens)) {
   for (const r of data.results) {
-    const old = before?.screens?.[screen]?.results?.find((x) => x.id === r.id);
+    const old = before?.screens?.[screen]?.results?.find((x) => x.game === r.game);
     const delta = old ? +(r.late - old.late).toFixed(1) : null;
     const worse = delta != null && delta > REGRESSION;
     rows.push({screen, ...r, delta, worse, verdict: worse ? 'bad' : BY_CHANGE ? 'ok' : r.status});
@@ -129,12 +129,12 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({'&': '&amp;', '<': '&lt
 const cell = (ms) => `<i class="${ms <= 21 ? 'a' : ms <= 35 ? 'b' : ms <= 68 ? 'c' : 'd'}" title="${ms} ms"></i>`;
 const arrow = (d) => (d == null ? '<span class="m">new</span>' : d > REGRESSION ? `<b class="up">▲ ${d}</b>` : d < -REGRESSION ? `<b class="down">▼ ${-d}</b>` : `<span class="m">±${Math.abs(d)}</span>`);
 const table = (screen) => rows.filter((r) => r.screen === screen).map((r) => `<tr class="${r.verdict}">
-  <td>${esc(r.id)}</td><td class="n">${r.late}%</td><td>${arrow(r.delta)}</td><td class="n">${r.longest} ms</td>
+  <td>${esc(r.game)}</td><td class="n">${r.late}%</td><td>${arrow(r.delta)}</td><td class="n">${r.longest} ms</td>
   <td class="strip">${(r.perSecond ?? []).map(cell).join('')}</td><td><span class="chip ${r.verdict}">${{ok: 'fine', warn: 'freezes once', bad: BY_CHANGE ? 'slower' : 'too slow'}[r.verdict]}</span>${r.lighter ? ' <span class="m">switched to its lighter look</span>' : ''}</td></tr>`).join('');
 const look = [...bad, ...warn].map((r) => {
   const worst = (r.perSecond ?? []).reduce((m, v, i, a) => (v > a[m] ? i : m), 0);
-  const url = `preview/speed.html?games=${r.id}&runs=3${r.screen === 'retina' ? '&zoom=2' : ''}`;
-  return `<li><b>${esc(r.id)}</b> on the ${r.screen} screen: ${r.late}% late frames${r.worse ? ` (up ${r.delta} points since last time)` : ''}, worst at second ${worst + 1} (${r.perSecond?.[worst]} ms).
+  const url = `preview/speed.html?games=${r.game}&runs=3${r.screen === 'retina' ? '&zoom=2' : ''}`;
+  return `<li><b>${esc(r.game)}</b> on the ${r.screen} screen: ${r.late}% late frames${r.worse ? ` (up ${r.delta} points since last time)` : ''}, worst at second ${worst + 1} (${r.perSecond?.[worst]} ms).
     Same second every run means one event; spread over every second means a cost paid every frame. Re-measure with
     <code>${esc(url)}</code> and hide layers with <code>&amp;hide=</code> or <code>&amp;css=</code> (game-check skill, speed.md).</li>`;
 }).join('');
@@ -166,7 +166,7 @@ writeFileSync(join(dir, 'results.json'), JSON.stringify(results, null, 1));
 writeFileSync(join(dir, 'report.html'), html);
 writeFileSync(latestFile, JSON.stringify(results));
 writeFileSync(join(out, 'latest.html'), html);
-console.log(`\n${bad.length} too slow, ${warn.length} freeze once, ${rows.length - bad.length - warn.length} fine`);
-for (const r of [...bad, ...warn]) console.log(`  ${r.verdict.toUpperCase().padEnd(4)} ${r.screen.padEnd(6)} ${r.id}: ${r.late}% late, longest ${r.longest} ms${r.worse ? `, up ${r.delta}` : ''}`);
+console.log(`\n${bad.length} ${BY_CHANGE ? 'slower than last time' : 'too slow'}, ${warn.length} freeze once, ${rows.length - bad.length - warn.length} fine`);
+for (const r of [...bad, ...warn]) console.log(`  ${r.verdict.toUpperCase().padEnd(4)} ${r.screen.padEnd(6)} ${r.game}: ${r.late}% late, longest ${r.longest} ms${r.worse ? `, up ${r.delta}` : ''}`);
 console.log(`report: ${join(dir, 'report.html')}`);
 process.exit(bad.length ? 1 : 0);
