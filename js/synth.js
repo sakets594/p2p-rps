@@ -43,7 +43,10 @@ export function createSynth({makeContext = browserContext, muted = isMuted} = {}
     if (!noise) {
       noise = c.createBuffer(1, c.sampleRate, c.sampleRate);
       const data = noise.getChannelData(0);
-      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+      // Its own tiny generator, not Math.random: the demo bots wrap Math.random, and 48,000 calls through that wrapper
+      // froze the first whoosh for ~130 ms in every speed measurement.
+      let x = 0x9e3779b9;
+      for (let i = 0; i < data.length; i++) { x ^= x << 13; x ^= x >>> 17; x ^= x << 5; data[i] = (x >>> 0) / 2147483648 - 1; }
     }
     return noise;
   }

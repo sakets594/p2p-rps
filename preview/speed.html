@@ -11,6 +11,7 @@
        ?secs=12          seconds measured per game
        ?zoom=2           retina emulation: make the window 2880x1800 first; the frame renders at half that size, zoomed x2
        ?hide=.bs-sweep   hide elements matching this selector inside the game (to find which layer is slow)
+       ?css=...          extra CSS inside the game, e.g. .x{visibility:hidden} keeps a layer's size (effects aimed at it still run)
      Results show on the page and in window.__speed = {done, now, idle, results}. Not part of the site. -->
 <style>
   body { margin: 0; font: 14px/1.5 system-ui, sans-serif; background: #0d0a1f; color: #ece9f7; }
@@ -28,7 +29,7 @@ import {GAMES} from '../js/games.js';
 
 const q = new URLSearchParams(location.search);
 const ids = q.get('games')?.split(',') ?? GAMES.filter((g) => g.status === 'ready').map((g) => g.id);
-const runs = Number(q.get('runs') ?? 1), secs = Number(q.get('secs') ?? 12), zoom = Number(q.get('zoom') ?? 1), hide = q.get('hide');
+const runs = Number(q.get('runs') ?? 1), secs = Number(q.get('secs') ?? 12), zoom = Number(q.get('zoom') ?? 1), hide = q.get('hide'), css = q.get('css');
 // Limits: a frame over 25 ms is a visible stutter; over 100 ms a player sees the game stop.
 const LIMIT = zoom > 1 ? {late: 5, freeze: Infinity} : {late: 2, freeze: 100};
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -63,6 +64,7 @@ async function measure(id) {
     if (!w.__demo?.run) throw new Error('no bot in preview/demo-bots.js');
     w.document.querySelectorAll('.col')[1].style.display = 'none';
     if (hide) w.document.head.insertAdjacentHTML('beforeend', `<style>${hide} { display: none !important; }</style>`);
+    if (css) w.document.head.insertAdjacentHTML('beforeend', `<style>${css}</style>`);
     w.__demo.run().catch(() => {});
     await sleep(3000);
     const r = summary(await sample(w, secs * 1000));

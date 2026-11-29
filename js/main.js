@@ -1,16 +1,21 @@
 import {generateRoomCode, normalizeRoomCode} from './room-code.js';
 import {cleanName, randomName, MAX_ROOM_NAME_LENGTH} from './names.js';
 import {Room} from './room.js';
-import {createTransport} from './net.js';
 import {createStore} from './storage.js';
 import {allTags, filterGames, findGame, playersLabel} from './games.js';
 import {isMuted, play, setMuted, soundLog, unlock} from './sound.js';
 import {soundsForChange} from './sound-events.js';
-import {debugOn, dress, skinPicker} from './skins.js';
+import {debugOn, dress, prefetchSkin, skinPicker} from './skins.js';
 import {fxForScenario, mountJankProbe, mountTunePanel, warmUp} from './fx.js';
 
 const $ = (id) => document.getElementById(id);
 const HINT_AFTER_MS = 20_000;
+
+// The network library comes from a CDN and is the heaviest download on the page, so it loads in the background:
+// the home screen works at once, and entering a room waits for it (showing "Connecting…") only if it is still on its way.
+let netModule = null;
+const loadNet = () => (netModule ??= import('./net.js').catch((err) => { netModule = null; throw err; }));
+loadNet().catch(() => {});
 
 let room = null;
 let roomId = null;
@@ -28,9 +33,42 @@ const store = createStore();
 
 // Two screens: Home (name, create or join) and the Room you are in.
 function showScreen(id) {
-  $('screen-home').hidden = id !== 'screen-home';
-  $('screen-room').hidden = id !== 'screen-room';
+  swap(() => {
+    $('screen-home').hidden = id !== 'screen-home';
+    $('screen-room').hidden = id !== 'screen-room';
+  });
 }
+
+// Big changes of screen (home ↔ room, room ↔ game) cross-fade instead of jumping.
+function swap(update) {
+  if (!document.startViewTransition || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) return update();
+  document.startViewTransition(update);
+}
+
+/** A line with a spinner in front, for anything the player is waiting on. */
+function setWaiting(el, text) {
+  const spin = document.createElement('span');
+  spin.className = 'spin';
+  spin.setAttribute('aria-hidden', 'true');
+  el.replaceChildren(spin, text);
+}
+
+// A game's code, styles and libraries start downloading the moment a player points at its card or a game is
+// proposed, so they have usually arrived by the time both players have agreed.
+const prefetched = new Set();
+function prefetchGame(gameId) {
+  const game = findGame(gameId);
+  if (!game || game.status !== 'ready' || prefetched.has(gameId)) return;
+  prefetched.add(gameId);
+  game.load().catch(() => prefetched.delete(gameId));
+  prefetchSkin(gameId);
+  // The loading card shows the poster. Low priority, so it never slows the game's own files; if it has not arrived,
+  // the card shows its plain colour instead.
+  const poster = new Image();
+  poster.fetchPriority = 'low';
+  poster.src = posterOf(gameId);
+}
+const posterOf = (gameId) => new URL(`../assets/gameplay/thumbs/${gameId}.jpg`, import.meta.url).href;
 
 // The name box holds a real value the player erases and retypes, not a hint.
 // Each visit starts with a random name from the list in js/names.js. A name belongs
@@ -108,7 +146,9 @@ function clearInvite() {
 
 // --- Entering and leaving a room ---------------------------------------------
 // name / roomName override the form (used when rejoining a remembered room).
-function enterRoom(code, {creator = false, name = null, roomName = null} = {}) {
+let entering = 0; // bumps on every enter and leave, so a slow network load cannot open a room already left
+async function enterRoom(code, {creator = false, name = null, roomName = null} = {}) {
+  const ticket = ++entering;
   roomId = code;
   myName = cleanName(name ?? $('name-input').value, randomName());
   const hostedRoomName = creator
@@ -124,12 +164,25 @@ function enterRoom(code, {creator = false, name = null, roomName = null} = {}) {
   catalogEnabled = null;
   hintVisible = false;
   lastSnap = null;
+  renderConnecting();
+  let createTransport;
+  try {
+    ({createTransport} = await loadNet());
+  } catch {
+    if (ticket !== entering) return;
+    $('room-waiting').hidden = true;
+    $('room-notice').hidden = false;
+    $('room-notice').textContent = 'Could not reach the network. Check your connection, then leave the room and try again.';
+    return;
+  }
+  if (ticket !== entering) return;
   room = new Room({
     transport: createTransport(code),
     roomId: code,
     name: myName,
     roomName: hostedRoomName,
-    onChange: render,
+    // Starting or ending a game changes the whole screen, so that change cross-fades.
+    onChange: (s) => ((s.phase === 'playing') !== (lastSnap?.phase === 'playing') ? swap(() => render(s)) : render(s)),
   });
   render(room.snapshot());
 
@@ -143,6 +196,7 @@ function enterRoom(code, {creator = false, name = null, roomName = null} = {}) {
 }
 
 function leaveRoom() {
+  entering++;
   lastSnap = null;
   clearTimeout(hintTimer);
   unmountGame();
@@ -201,6 +255,20 @@ function setQr(open) {
 }
 
 // --- The room screen -----------------------------------------------------------
+// Before the network library has loaded there is no room yet: the room screen shows that it is connecting.
+function renderConnecting() {
+  $('room-title').textContent = 'Room';
+  $('room-people').replaceChildren();
+  $('room-notice').hidden = true;
+  $('room-hint').hidden = true;
+  $('room-proposal').hidden = true;
+  $('room-game').hidden = true;
+  $('room-picker').hidden = false;
+  $('room-waiting').hidden = false;
+  setWaiting($('room-waiting'), 'Connecting…');
+  if (catalogEnabled !== false) { catalogEnabled = false; renderCatalog(); }
+}
+
 const INCOMPATIBLE = 'Your friend is using a different version of the app. Ask them to refresh the page, and refresh yours too.';
 
 function render(s) {
@@ -222,7 +290,7 @@ function render(s) {
 
   const waiting = s.phase === 'waiting';
   $('room-waiting').hidden = !waiting;
-  $('room-waiting').textContent = 'Waiting for your friend to join…';
+  if (waiting) setWaiting($('room-waiting'), 'Waiting for your friend to join…');
   $('room-hint').hidden = !(waiting && hintVisible);
   $('room-hint').textContent =
     'Still waiting. Make sure your friend opened the link or typed the code. ' +
@@ -241,11 +309,12 @@ function render(s) {
   const invited = s.phase === 'invited';
   $('room-proposal').hidden = !(proposing || invited);
   if (proposing || invited) {
+    prefetchGame(s.pending.gameId);
     const title = findGame(s.pending.gameId)?.title ?? 'a game';
-    $('proposal-text').textContent = invited
-      ? `${them} wants to play ${title}.`
-      : `Waiting for ${them} to accept ${title}…`;
+    if (invited) $('proposal-text').textContent = `${them} wants to play ${title}.`;
+    else setWaiting($('proposal-text'), `Waiting for ${them} to accept ${title}…`);
   }
+  if (!invited) { $('btn-accept').disabled = false; $('btn-accept').textContent = 'Accept'; }
   $('btn-accept').hidden = !invited;
   $('btn-decline').hidden = !invited;
   $('btn-cancel').hidden = !proposing;
@@ -278,14 +347,22 @@ async function mountGame(session) {
   hosted = entry;
   // Games that still say "me / them" get their own seat's colors (css/tokens.css).
   document.documentElement.dataset.seat = String(Math.max(0, session.players.findIndex((p) => p.id === session.selfId)));
+  // The game builds out of sight (laid out, so it can measure itself) and shows once it is whole; until then a loading
+  // card with its poster holds the stage, if that takes a moment.
+  container.className = 'game-building';
   $('game-stage').append(container);
   const game = findGame(session.gameId);
+  const loader = entry.loader = loadingCard(game);
+  const showLoader = entry.showLoader = setTimeout(() => container.before(loader), 150);
   try {
     await dress(game.id, container);
     const mod = await game.load();
     const instance = await mod.createGame({session, container});
     if (hosted !== entry) { instance?.destroy?.(); return; } // ended while loading
     entry.instance = instance;
+    clearTimeout(showLoader);
+    loader.remove();
+    container.classList.remove('game-building');
     if (debugOn()) $('game-title').after(skinPicker(game.id, () => [container]));
     // The game arrives with a short rise-and-settle instead of popping in.
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -294,6 +371,9 @@ async function mountGame(session) {
     }
   } catch (err) {
     console.error(err);
+    clearTimeout(showLoader);
+    loader.remove();
+    container.classList.remove('game-building');
     if (hosted === entry) {
       const p = document.createElement('p');
       p.className = 'error';
@@ -303,6 +383,24 @@ async function mountGame(session) {
   }
 }
 
+function loadingCard(game) {
+  const card = document.createElement('div');
+  card.className = 'game-loading';
+  card.setAttribute('role', 'status');
+  card.style.setProperty('--poster', `url("${posterOf(game.id)}")`);
+  const icon = document.createElement('span');
+  icon.className = 'icon';
+  icon.setAttribute('aria-hidden', 'true');
+  icon.textContent = game.icon;
+  const title = document.createElement('strong');
+  title.textContent = game.title;
+  const line = document.createElement('span');
+  line.className = 'muted small';
+  setWaiting(line, 'Setting up the game…');
+  card.append(icon, title, line);
+  return card;
+}
+
 function unmountGame() {
   const entry = hosted;
   hosted = null;
@@ -310,6 +408,8 @@ function unmountGame() {
   delete document.documentElement.dataset.seat;
   document.querySelector('.skin-picker')?.remove();
   entry.instance?.destroy?.();
+  clearTimeout(entry.showLoader);
+  entry.loader?.remove();
   entry.container.remove();
 }
 
@@ -362,7 +462,10 @@ function renderCatalog() {
     meta.textContent = ready ? playersLabel(game) : `${playersLabel(game)} · coming soon`;
 
     card.append(icon, badge, title, blurb, tags, meta);
-    if (ready) card.addEventListener('click', () => room?.propose(game.id));
+    if (ready) {
+      card.addEventListener('click', () => room?.propose(game.id));
+      for (const type of ['pointerenter', 'focus', 'touchstart']) card.addEventListener(type, () => prefetchGame(game.id), {once: true, passive: true});
+    }
     li.append(card);
     return li;
   }));
@@ -403,7 +506,12 @@ $('join-form').addEventListener('submit', (e) => {
   enterRoom(code);
 });
 
-$('btn-accept').addEventListener('click', () => room?.accept());
+$('btn-accept').addEventListener('click', () => {
+  if (!room) return;
+  $('btn-accept').disabled = true; // the game opens once the friend's browser hears back
+  $('btn-accept').textContent = 'Starting…';
+  room.accept();
+});
 $('btn-decline').addEventListener('click', () => room?.decline());
 $('btn-cancel').addEventListener('click', () => room?.cancel());
 $('btn-end-game').addEventListener('click', () => room?.endGame());
@@ -438,6 +546,7 @@ if (fromUrl) {
 }
 renderCatalog();
 renderRecents();
+document.body.classList.remove('booting');
 
 if (new URLSearchParams(location.search).has('tune')) mountTunePanel().catch(() => {});
 if (new URLSearchParams(location.search).has('sounddebug')) mountJankProbe(soundLog);

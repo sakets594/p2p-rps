@@ -12,7 +12,7 @@ import {MAX_GUESS_LEN} from './rules.js';
 import {burstAt, celebrate, floatText, vibrate} from '../../fx.js';
 import {play} from '../../sound.js';
 import {synth} from '../../synth.js';
-import {arrive, calm, countTo, enter, fitText, gsap, pop, quake, resultSound, stamp, titleCard} from '../../juice.js';
+import {arrive, calm, countTo, enter, fitLines, fitText, gsap, pop, quake, resultSound, stamp, titleCard} from '../../juice.js';
 
 const TEMPLATE = `
 <div class="dg ec theatre">
@@ -242,6 +242,7 @@ export async function createGame({session, container}) {
     renderFeed(s);
     $('.dg-next').hidden = !(s.phase === 'roundover' && !s.finished && !s.readyMine);
     if (s.phase === 'roundover' && !s.finished && s.readyMine) status.textContent += ' Waiting for your friend…';
+    fitLines(status);
     effects(s);
     tick();
   }
@@ -266,7 +267,7 @@ export async function createGame({session, container}) {
       const span = document.createElement('span');
       span.className = 'ec-e';
       span.textContent = s.seq[i];
-      seqEl.append(span);
+      seqEl.append(span); // into the next fixed slot (emoji-charades.css): the actors already on stage never move
       if (quiet || calm()) continue;
       synth.blip(520 + (i % 6) * 70);
       if (flyFrom && s.iDescribe) {
@@ -360,7 +361,7 @@ export async function createGame({session, container}) {
     if (!last) return;
     const live = last.phase === 'playing' && last.deadline;
     const left = live ? Math.max(0, last.deadline - Date.now()) : 0;
-    $('.dg-timer').hidden = !live;
+    $('.dg-timer').classList.toggle('off', !live);
     $('.dg-left').textContent = live ? `${Math.ceil(left / 1000)}s` : '';
     bar.style.transform = `scaleX(${live ? left / last.durationMs : 0})`;
     $('.dg-timer').classList.toggle('low', live && left < 10_000);

@@ -76,9 +76,10 @@
 .rps .cam { position: relative; z-index: 2; transform-origin: 50% 60%; }
 .rps .lines { position: absolute; inset: -10%; z-index: 1; opacity: 0; pointer-events: none;
   background: repeating-conic-gradient(from 0deg at 50% 50%, rgba(255, 255, 255, .5) 0 1.6deg, transparent 1.6deg 7deg); }
-.rps .crack { position: absolute; left: 50%; top: 50%; width: 80%; aspect-ratio: 1; margin: -40% 0 0 -40%; z-index: 1; opacity: 0; pointer-events: none; }
-.rps .crack path { fill: none; stroke: #fff6d8; stroke-width: 2.4; stroke-linejoin: round; }
-.rps .ko { position: absolute; left: 0; right: 0; top: 34%; z-index: 4; text-align: center; opacity: 0; pointer-events: none; font: 400 clamp(3.4rem, 19vw, 6rem)/1 var(--font-game); color: #ffd84a; -webkit-text-stroke: 5px #07040f; paint-order: stroke fill; text-shadow: 6px 6px 0 #07040f; }
+.rps .crack { position: absolute; left: 50%; top: 50%; width: 80%; aspect-ratio: 1; margin: -40% 0 0 -40%; z-index: 1; opacity: 0; pointer-events: none;
+  color: #fff6d8; --crack-width: 2.4; }
+/* The K.O. stamp is drawn onto a canvas from these text styles (view.js paintText), so it scales without re-drawing. */
+.rps .ko { position: absolute; left: 0; top: 34%; width: 100%; margin-top: -.2em; z-index: 4; opacity: 0; pointer-events: none; font: 400 clamp(3.4rem, 19vw, 6rem)/1 var(--font-game); color: #ffd84a; -webkit-text-stroke: 5px #07040f; paint-order: stroke fill; text-shadow: 6px 6px 0 #07040f; }
 .rps .ko[data-r="lose"] { color: #ff5a5a; } .rps .ko[data-r="draw"] { color: #9fd0ff; }
 .rps .ring::after { z-index: 1; }
 @media (prefers-reduced-motion: reduce) { .rps .fan { animation: none !important; } }

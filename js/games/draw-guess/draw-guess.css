@@ -9,14 +9,15 @@
 .dg-bar i { display: block; height: 100%; background: var(--good); transform-origin: left center; transition: transform .25s linear; }
 .dg-bar.low i { background: var(--bad); }
 
-.dg-status { margin: 0; text-align: center; font-size: 1.15rem; font-weight: 700; min-height: 1.8em; }
+/* Two lines are always kept for the status, centred, so a longer message never pushes the page down. */
+.dg-status { margin: 0; text-align: center; font-size: 1.15rem; font-weight: 700; height: 3.3rem; display: flex; align-items: center; justify-content: center; text-wrap: balance; }
 .dg-status.win { color: var(--good); }
 .dg-status.lose { color: var(--bad); }
 .dg-error { color: var(--bad); text-align: center; margin: 0; }
 .dg-error[hidden] { display: none; }
 
 /* The word: blanks for the guesser (hints fill in), the full word for the drawer. */
-.dg-word { display: flex; justify-content: center; flex-wrap: wrap; gap: var(--s-4); min-height: 2.2em; perspective: 400px; }
+.dg-word { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: var(--s-4); min-height: 3.1rem; perspective: 400px; }
 .dg-word.mine { font-size: 1.5rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
 .dg-group { display: inline-flex; gap: 5px; max-width: 100%; }
 .dg-letter {
@@ -30,9 +31,11 @@
 
 .dg-stage { position: relative; background: #fffdf6; }
 .dg-canvas { display: block; width: 100%; aspect-ratio: 1; touch-action: none; cursor: crosshair; }
-.dg-pen { position: absolute; border: 2px solid #1b1b2f; border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none; min-width: 8px; min-height: 8px; }
+.dg-pen { position: absolute; left: 0; top: 0; border: 2px solid #1b1b2f; border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none; min-width: 8px; min-height: 8px; }
 .dg-blind, .dg-pen { z-index: 3; }
-.dg-blind[hidden], .dg-pen[hidden], .dg-thinking[hidden], .dg-timer[hidden] { display: none; }
+.dg-blind[hidden], .dg-pen[hidden], .dg-thinking[hidden] { display: none; }
+/* Between rounds the timer fades out but keeps its row, so nothing below it moves. */
+.dg-timer { transition: opacity .3s; } .dg-timer.off { opacity: 0; pointer-events: none; }
 
 .dg-guess { display: flex; gap: var(--s-2); }
 .dg-guess[hidden] { display: none; }
@@ -60,16 +63,18 @@
   position: relative; display: flex; align-items: center; gap: 6px; padding: 8px 10px; min-width: 0; color: var(--dg-ink);
   background: #fff3a6; border: 2.5px solid var(--dg-ink); border-radius: 4px 4px 14px 4px; box-shadow: 3px 3px 0 var(--dg-ink); rotate: -2deg;
 }
+.dg-tag.them .dg-pencil { left: auto; right: -8px; }
 .dg-tag.them { rotate: 2deg; background: #c9f0ff; flex-direction: row-reverse; }
 .dg-tag[data-seat="0"] { background: #ffd6dc; } .dg-tag[data-seat="1"] { background: #cfe6ff; }
 .dg-name { font: 1rem/1.1 var(--font-marker); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
 .dg-tag.them .dg-name { text-align: right; }
-.dg-score { font: 1.45rem/1 var(--font-marker); }
-.dg-pencil { font-size: 1.1rem; opacity: 0; scale: .4; transition: opacity .25s, scale .35s cubic-bezier(.3, 1.6, .5, 1); }
+.dg-score { font: 1.45rem/1 var(--font-marker); min-width: 2ch; text-align: center; font-variant-numeric: tabular-nums; } /* two digits without moving the name */
+/* The pencil is a badge on the tag's corner, out of the flow, so it takes no room from the name and moves nothing. */
+.dg-pencil { position: absolute; top: -12px; left: -8px; font-size: 1.1rem; opacity: 0; scale: .4; transition: opacity .25s, scale .35s cubic-bezier(.3, 1.6, .5, 1); }
 .dg-tag.active .dg-pencil { opacity: 1; scale: 1; animation: dg-wiggle 1.2s ease-in-out infinite; }
 @keyframes dg-wiggle { 50% { rotate: -14deg; } }
 .dg-roundbox { font: .95rem/1.1 var(--font-marker); color: #fff; text-align: center; max-width: 6em; }
-.dg-tag:not(.active) .dg-pencil { display: none; }
+/* The pencil keeps its place when it is not your turn (it only fades), so the name beside it never moves. */
 
 /* The timer: a pencil that gets used up */
 .dg-timer { display: flex; align-items: center; gap: var(--s-2); }
@@ -87,7 +92,7 @@
 .dg-timer.low .dg-bar { animation: dg-shiver .25s linear infinite; }
 @keyframes dg-shiver { 25% { translate: -1px 0; } 75% { translate: 1px 0; } }
 
-.dg.sketch .dg-status { font: 1.35rem/1.2 var(--font-marker); color: #fff; text-shadow: 2px 2px 0 rgba(0, 0, 0, .35); }
+.dg.sketch .dg-status { height: 2.7rem; font: 1.3rem/1.04 var(--font-marker); color: #fff; text-shadow: 2px 2px 0 rgba(0, 0, 0, .35); }
 .dg.sketch .dg-status.win { color: #b6ffcf; } .dg.sketch .dg-status.lose { color: #ffc2cc; }
 
 /* The word on a strip of masking tape */
@@ -107,7 +112,15 @@
 .dg-card small { font: 700 .7rem/1 var(--font); letter-spacing: .12em; text-transform: uppercase; color: #7a7a95; }
 .dg-card span { font: 1.3rem/1.1 var(--font-marker); text-transform: capitalize; }
 .dg-card:hover:not(:disabled) { transform: translateY(-6px) rotate(-2deg); box-shadow: 0 12px 0 var(--dg-ink); }
-.dg-thinking { display: flex; justify-content: center; gap: 4px; font-size: 3rem; padding: var(--s-5) 0; }
+.dg-thinking { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s-3); color: var(--dg-ink, var(--ink)); text-align: center; padding: var(--s-4); }
+.dg-thinking { animation: dg-show .3s ease-out both; }
+@keyframes dg-show { from { opacity: 0; translate: 0 8px; } }
+.dg-thinking p { display: flex; gap: 4px; margin: 0; font-size: 4rem; line-height: 1; }
+.dg-thinking b { font: 1.4rem/1.2 var(--font-marker, var(--font)); }
+/* While a word is picked the word cards are dealt onto the blank page, which stays at its playing size. */
+.dg-stage > .dg-choose { position: absolute; inset: 0; z-index: 3; align-content: center; padding: var(--s-4); }
+.dg-canvas { transition: opacity .3s; }
+.dg-stage.picking .dg-canvas { opacity: .55; }
 .dg-thinking span:first-child { animation: dg-scribble .6s ease-in-out infinite; }
 .dg-thinking span:last-child { animation: dg-float 1.6s ease-in-out infinite; }
 @keyframes dg-scribble { 50% { rotate: -25deg; translate: -4px 2px; } }
@@ -115,7 +128,7 @@
 
 /* The sketchbook page: spiral rings along the top, a slight tilt, a paper shadow */
 .dg.sketch .dg-stage {
-  border: 3px solid var(--dg-ink); border-radius: 6px 6px 10px 10px; rotate: -.6deg; margin-top: 10px;
+  border: 3px solid var(--dg-ink); border-radius: 6px 6px 10px 10px; rotate: -.6deg; margin-top: 6px;
   box-shadow: 6px 8px 0 rgba(0, 0, 0, .35);
 }
 .dg-rings {

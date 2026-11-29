@@ -9,7 +9,7 @@ import {CANVAS, MAX_GUESS_LEN, WIDTHS} from './rules.js';
 import {burstAt, celebrate, floatText, vibrate} from '../../fx.js';
 import {play} from '../../sound.js';
 import {synth} from '../../synth.js';
-import {arrive, countTo, enter, fitText, gsap, pop, quake, resultSound, stamp, titleCard} from '../../juice.js';
+import {arrive, countTo, enter, fitLines, fitText, gsap, pop, quake, resultSound, stamp, titleCard} from '../../juice.js';
 
 // Stroke colours are indexes on the wire; each side paints them with its own design tokens.
 const COLOR_VARS = ['--ink', '--seat-a', '--seat-b', '--good', '--gold-hot', '--paper'];
@@ -27,11 +27,11 @@ const TEMPLATE = `
   <p class="dg-status" aria-live="polite"></p>
   <p class="dg-error" hidden></p>
   <div class="dg-word" aria-live="polite"></div>
-  <div class="dg-choose" hidden></div>
-  <div class="dg-thinking" hidden><span>✏️</span><span>💭</span></div>
   <div class="dg-stage">
     <div class="dg-rings" aria-hidden="true"></div>
     <canvas class="dg-canvas" aria-label="Drawing canvas"></canvas>
+    <div class="dg-choose" hidden></div>
+    <div class="dg-thinking" hidden><p><span>✏️</span><span>💭</span></p><b>Get ready to guess</b></div>
     <div class="dg-pen" hidden></div>
     <div class="dg-blind" hidden><span>🙈 Blindfold on</span><small>Your lines are invisible to you. Trust your hand.</small></div>
   </div>
@@ -146,8 +146,7 @@ export async function mountGame({session, container, mode}) {
   };
   const movePen = (e) => {
     const r = $('.dg-stage').getBoundingClientRect();
-    pen.style.left = `${e.clientX - r.left}px`;
-    pen.style.top = `${e.clientY - r.top}px`;
+    pen.style.translate = `${e.clientX - r.left}px ${e.clientY - r.top}px`;
     pen.style.width = pen.style.height = `${(WIDTHS[width] / CANVAS) * r.width}px`;
     pen.hidden = false;
   };
@@ -334,9 +333,9 @@ export async function mountGame({session, container, mode}) {
       arrive(choose.children, {y: 120, rotate: (i) => (i - 1) * 18, opacity: 0, duration: 0.55, ease: 'back.out(1.5)', stagger: 0.1, delay: 0.25});
       [0, 1, 2].forEach((i) => setTimeout(() => synth.blip(500 + i * 120), 250 + i * 100));
     }
+    // While a word is picked the page stays on the desk at its full size; the cards (or the wait) sit on top of it.
     $('.dg-thinking').hidden = !(s.phase === 'choosing' && !s.iDraw);
-
-    $('.dg-stage').hidden = s.phase === 'choosing';
+    $('.dg-stage').classList.toggle('picking', s.phase === 'choosing');
     $('.dg-blind').hidden = !isHidden(s);
     $('.dg-tools').hidden = !(s.iDraw && s.phase === 'drawing');
     $('.dg-guess').hidden = !(!s.iDraw && s.phase === 'drawing');
@@ -344,6 +343,7 @@ export async function mountGame({session, container, mode}) {
     renderFeed(s);
     $('.dg-next').hidden = !(s.phase === 'roundover' && !s.finished && !s.readyMine);
     if (s.phase === 'roundover' && !s.finished && s.readyMine) status.textContent += ' Waiting for your friend…';
+    fitLines(status);
     if (!destroyed) fit();
     paint(s);
     effects(s);
@@ -366,7 +366,6 @@ export async function mountGame({session, container, mode}) {
     const wasOpen = prev.phase !== 'roundover';
     if (s.phase === 'drawing' && prev.phase === 'choosing') {
       enter(container.querySelectorAll('.dg-word .dg-letter, .dg-word.mine'), {y: -16, stagger: 0.04});
-      enter($('.dg-stage'), {y: 30, scale: 0.96});
     }
     if (s.phase === 'roundover' && wasOpen) {
       // Flip the letters of the answer in, one by one.
@@ -421,7 +420,7 @@ export async function mountGame({session, container, mode}) {
     $('.dg-left').textContent = live ? `${Math.ceil(left / 1000)}s` : '';
     bar.style.transform = `scaleX(${live ? left / last.durationMs : 0})`;
     $('.dg-timer').classList.toggle('low', live && left < 10_000);
-    $('.dg-timer').hidden = !live;
+    $('.dg-timer').classList.toggle('off', !live);
     const secs = Math.ceil(left / 1000);
     if (live && left < 10_000 && secs !== lastSec) { lastSec = secs; synth.click(); pop($('.dg-left'), {scale: 1.4}); }
   }

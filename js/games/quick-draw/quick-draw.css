@@ -179,4 +179,8 @@
   align-self: center; min-width: 220px; min-height: 58px; font: 1.25rem/1 var(--font-western); letter-spacing: .04em; color: var(--qd-ink);
   background: linear-gradient(180deg, #ffe08a, #e8a93a); border: 4px solid var(--qd-ink); box-shadow: 0 6px 0 var(--qd-ink); border-radius: 14px;
 }
-.qd-go[hidden], .qd-fire[hidden] { display: none; }
+/* FIRE! and the Step up / Next duel button share one slot as tall as the taller, and fade into each other in place. */
+.qd-slot { display: grid; align-items: center; }
+.qd-slot > * { grid-area: 1 / 1; transition: opacity .2s, visibility .2s; }
+.qd-slot > .qd-go { justify-self: center; }
+.qd-slot > [hidden] { display: block !important; visibility: hidden; opacity: 0; }

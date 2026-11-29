@@ -40,6 +40,11 @@ export async function dress(gameId, container, skin = skinOf(gameId)) {
   await loadCss(new URL(`./games/${folderOf(gameId)}/skins.css`, import.meta.url)).catch(() => {});
 }
 
+/** Start downloading a game's skin styles before it opens. */
+export function prefetchSkin(gameId) {
+  if (SKINS[gameId]?.length) loadCss(new URL(`./games/${folderOf(gameId)}/skins.css`, import.meta.url)).catch(() => {});
+}
+
 /** Change the skin of a running game. Canvas views and js/bake.js listen for `skinchange` on the document. */
 export function setSkin(gameId, skin, containers) {
   store()?.setItem(`skin:${gameId}`, skin);

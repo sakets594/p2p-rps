@@ -67,6 +67,31 @@ export async function titleCard(host, {kicker = '', title, sub = '', theme = '',
   card.remove();
 }
 
+/**
+ * Draw `text` onto a canvas the way the canvas's own CSS says (font, colour, -webkit-text-stroke, one hard text-shadow),
+ * centred, as wide as the canvas and 1.4 lines tall. Use it for big outlined text that scales in: Firefox re-draws
+ * outlined text at every size of a scale animation, while a canvas is just copied.
+ */
+export function paintText(cv, text) {
+  const cs = getComputedStyle(cv);
+  const dpr = Math.min(2, devicePixelRatio || 1);
+  const size = parseFloat(cs.fontSize);
+  const w = cv.clientWidth, h = Math.ceil(size * 1.4);
+  cv.width = Math.max(1, Math.round(w * dpr)); cv.height = Math.round(h * dpr); cv.style.height = `${h}px`;
+  const g = cv.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.font = `${cs.fontWeight} ${size}px ${cs.fontFamily}`;
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+  const stroke = parseFloat(cs.webkitTextStrokeWidth) || 0;
+  const shadow = cs.textShadow === 'none' ? null : cs.textShadow.match(/(rgba?\([^)]*\)|#\w+)\s+(-?[\d.]+)px\s+(-?[\d.]+)px/);
+  const layer = (dx, dy, color) => {
+    if (stroke) { g.lineWidth = stroke; g.strokeStyle = color ?? cs.webkitTextStrokeColor; g.strokeText(text, w / 2 + dx, h / 2 + dy); }
+    g.fillStyle = color ?? cs.color; g.fillText(text, w / 2 + dx, h / 2 + dy);
+  };
+  if (shadow) layer(+shadow[2], +shadow[3], shadow[1]);
+  layer(0, 0);
+}
+
 /** Watch the frame rate and put `lite` on `root` once a screen proves too slow (two 180-frame windows with more than 6% late
     frames), so CSS can drop a costly extra there and keep it everywhere else. Returns a stop function. */
 export function watchPace(root) {
@@ -80,6 +105,21 @@ export function watchPace(root) {
   };
   raf = requestAnimationFrame(tick);
   return () => cancelAnimationFrame(raf);
+}
+
+/** Keep a message inside its fixed box (a status line with a set height): shrink the text a little until it fits, so a
+    longer message never grows the box and pushes the layout. Runs again once the display font has loaded. */
+export function fitLines(el, min = 11) {
+  const fit = () => {
+    if (!el.isConnected) return;
+    el.style.fontSize = '';
+    el.style.alignItems = 'flex-start'; // measure from the top: a centred overflow hides above the box
+    let size = parseFloat(getComputedStyle(el).fontSize);
+    while (el.scrollHeight > el.clientHeight + 1 && size > min) el.style.fontSize = `${size -= 1}px`;
+    el.style.alignItems = '';
+  };
+  fit();
+  document.fonts?.ready.then(fit);
 }
 
 /** Shrink one-line labels (player names) until they fit their box, now and once the display font has loaded. */

@@ -63,3 +63,18 @@ input { flex: 1; min-width: 0; min-height: var(--tap); font: inherit; font-weigh
 .recent-rooms .room-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .recent-rooms .room-code-text { font-family: var(--font-mono); letter-spacing: .1em; color: var(--muted); font-size: .85rem; flex: none; }
 .recent-rooms .forget { padding: var(--s-2) var(--s-3); }
+
+/* Waiting on something (the network, the friend, a game's files): a small ring that turns. Only transform animates. */
+.spin { display: inline-block; flex: none; width: 1em; height: 1em; margin-right: .5em; vertical-align: -.15em; border-radius: 50%;
+  border: .18em solid var(--line); border-top-color: var(--accent); animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .spin { animation-duration: 2.4s; } }
+
+/* Until the page's scripts have run, the home buttons look busy and ignore taps (index.html starts with body.booting). */
+.booting :is(#btn-create, #join-form button, .recent-rooms button) { pointer-events: none; opacity: .6; cursor: progress; }
+
+/* Screen changes cross-fade (main.js swap()). Short, so a tap never feels ignored. */
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 180ms; }
+/* The QR library loads on first use: hold the square and turn a ring until it arrives. */
+.qr:empty { aspect-ratio: 1; display: grid; place-items: center; }
+.qr:empty::after { content: ""; width: 28px; height: 28px; border-radius: 50%; border: 4px solid #ddd; border-top-color: #555; animation: spin .8s linear infinite; }

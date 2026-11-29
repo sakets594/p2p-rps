@@ -5,7 +5,7 @@ import {bake} from '../../bake.js';
 import {HandStageTube} from './hands-tube.js';
 import {play} from '../../sound.js';
 import {synth} from '../../synth.js';
-import {calm, countTo, enter, fitText, gsap, pop, pulse, quake, titleCard} from '../../juice.js';
+import {calm, countTo, enter, fitText, gsap, paintText, pop, pulse, quake, titleCard} from '../../juice.js';
 
 const REVEAL_FAILSAFE_MS = 5_000;
 const NUDGE_MS = 5_000; // friend locked in and I am still thinking: time for a "jaldi bol"
@@ -20,7 +20,7 @@ const TEMPLATE = `
   <h2 class="status center" aria-live="polite"></h2>
   <div class="tug" aria-hidden="true"><i></i></div>
   <div class="ring"><div class="set" aria-hidden="true"><svg class="crowd" viewBox="0 0 400 70" preserveAspectRatio="xMidYMax slice">${Array.from({length: 17}, (_, i) => `<g class="fan" style="--d:${(i * 37) % 10}"><circle cx="${i * 25}" cy="${30 + (i * 7) % 9}" r="11"/><rect x="${i * 25 - 14}" y="${40 + (i * 7) % 9}" width="28" height="40" rx="10"/></g>`).join('')}</svg></div><div class="lines" aria-hidden="true"></div><div class="cam"><div class="hands"></div></div>
-    <svg class="crack" viewBox="-100 -100 200 200" aria-hidden="true">${Array.from({length: 11}, (_, i) => { const a = i * 0.571 + (i % 3) * 0.12; const r = 60 + (i * 29) % 40; const m = r * 0.5; return `<path d="M0 0 L${(Math.cos(a + 0.14) * m).toFixed(0)} ${(Math.sin(a + 0.14) * m).toFixed(0)} L${(Math.cos(a) * r).toFixed(0)} ${(Math.sin(a) * r).toFixed(0)}"/>`; }).join('')}</svg><div class="ko" aria-hidden="true"></div><div class="vs" aria-hidden="true"><span>✊</span><b>VS</b><span>✊</span></div></div>
+    <canvas class="crack" aria-hidden="true"></canvas><canvas class="ko" aria-hidden="true"></canvas><div class="vs" aria-hidden="true"><span>✊</span><b>VS</b><span>✊</span></div></div>
   <div class="moves">
     <button class="move" data-move="rock"><span class="emoji">✊</span>Rock</button>
     <button class="move" data-move="paper"><span class="emoji">✋</span>Paper</button>
@@ -28,6 +28,27 @@ const TEMPLATE = `
   </div>
   <button class="primary next" hidden>Next round</button>
 </div>`;
+
+// The clash's K.O. stamp and floor crack slam in from several times their size. As outlined text and SVG, Firefox
+// re-drew them at every size on the way down and the clash stuttered; drawn once onto a canvas, scaling is just a copy.
+const CRACKS = Array.from({length: 11}, (_, i) => {
+  const a = i * 0.571 + (i % 3) * 0.12, r = 60 + (i * 29) % 40, m = r * 0.5;
+  return [[0, 0], [Math.cos(a + 0.14) * m, Math.sin(a + 0.14) * m], [Math.cos(a) * r, Math.sin(a) * r]];
+});
+
+/** The crack, in the colour and width the skin gives `.crack` (color, --crack-width), on a 200x200 canvas space. */
+function paintCrack(cv) {
+  const cs = getComputedStyle(cv);
+  const px = Math.max(1, Math.round(cv.clientWidth * Math.min(2, devicePixelRatio || 1)));
+  if (cv.width !== px) cv.width = cv.height = px;
+  const g = cv.getContext('2d');
+  g.setTransform(px / 200, 0, 0, px / 200, px / 2, px / 2);
+  g.clearRect(-100, -100, 200, 200);
+  g.strokeStyle = cs.color; g.lineWidth = parseFloat(cs.getPropertyValue('--crack-width')) || 2.4; g.lineJoin = 'round';
+  g.beginPath();
+  for (const [p0, p1, p2] of CRACKS) { g.moveTo(...p0); g.lineTo(...p1); g.lineTo(...p2); }
+  g.stroke();
+}
 
 const STATUS = {
   choosing: 'Pick your move',
@@ -56,8 +77,9 @@ export function mountRpsView({container, match, myName, seat = 0}) {
     synth.boom();
     ring.classList.remove('roar'); void ring.offsetWidth; ring.classList.add('roar');
     const ko = $('.ko');
-    ko.textContent = {win: 'K.O.!', lose: 'K.O.', draw: 'CLASH!'}[e.detail];
     ko.dataset.r = e.detail;
+    paintText(ko, {win: 'K.O.!', lose: 'K.O.', draw: 'CLASH!'}[e.detail]);
+    paintCrack($('.crack'));
     if (calm()) return;
     gsap.to($('.lines'), {opacity: 0, duration: 0.25});
     gsap.fromTo(cam, {scale: 1.35}, {scale: 1, duration: 0.9, ease: 'elastic.out(1.1, .4)'});
@@ -189,6 +211,7 @@ export function mountRpsView({container, match, myName, seat = 0}) {
       anim = null; // pending animation callbacks check this and stop
       clearTimeout(failsafe);
       stage.reset();
+      stage.destroy();
       container.replaceChildren();
     },
   };

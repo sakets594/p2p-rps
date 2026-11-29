@@ -1,0 +1,114 @@
+# Every night: game speed in Firefox, the functional checks (real room, sound, layout shifts), and a Lighthouse report
+# of the live site. Every job and every functional check runs on its own machine at the same time.
+# Reports are attached to the run (Actions tab → the run → Artifacts) and summed up on the run's page.
+#
+# This machine is a shared server without a graphics card, so Firefox draws in software and every game is slower than
+# on a real laptop. The speed check therefore judges only by change since the night before (JUDGE=change), never by
+# the fixed limits; those still apply to `npm run night-speed` on a Mac.
+name: Nightly
+
+on:
+  schedule:
+    - cron: '30 21 * * *' # 21:30 UTC
+  workflow_dispatch:
+
+jobs:
+  speed:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      # Last night's numbers, to compare with. A new cache entry is saved every night; the newest one is restored.
+      - uses: actions/cache/restore@v4
+        with:
+          path: test-results/night/latest.json
+          key: night-speed-${{ github.run_id }}
+          restore-keys: night-speed-
+      - name: Speed check
+        run: FIREFOX="$(command -v firefox)" JUDGE=change REGRESSION=3 node scripts/night-speed.mjs
+      - name: Summary
+        if: always()
+        run: |
+          node -e '
+            const fs = require("fs"); const f = "test-results/night/latest.json";
+            if (!fs.existsSync(f)) process.exit(0);
+            const r = JSON.parse(fs.readFileSync(f, "utf8"));
+            let md = "## Speed (headless Firefox, software drawing)\n\n| Game | Normal late % | Retina late % | Longest (normal) |\n|---|---|---|---|\n";
+            for (const g of r.screens.normal.results) {
+              const x = r.screens.retina.results.find((y) => y.id === g.id);
+              md += `| ${g.id} | ${g.late} | ${x?.late ?? "?"} | ${g.longest} ms |\n`;
+            }
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, md);'
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: test-results/night/latest.json
+          key: night-speed-${{ github.run_id }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: speed-report
+          path: test-results/night/
+          retention-days: 30
+
+  # The functional checks do not depend on each other: each runs on its own machine, all at the same time.
+  functional:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: 'room layout', run: 'node scripts/room-check.mjs http://localhost:8000/ test-results/room-check'}
+          - {name: 'live p2p', run: 'node scripts/live-p2p.mjs http://localhost:8000/'}
+          - {name: 'sound', run: 'node scripts/sound-check.mjs http://localhost:8000/'}
+          - {name: 'layout shifts laptop', run: 'node scripts/shift-check.mjs http://localhost:8000/'}
+          - {name: 'layout shifts phone', run: 'PHONE=1 node scripts/shift-check.mjs http://localhost:8000/'}
+    name: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Serve the site
+        run: python3 -m http.server 8000 >/dev/null 2>&1 &
+      - run: ${{ matrix.run }}
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.name == 'room layout'
+        with:
+          name: room-check-screens
+          path: test-results/room-check/
+          retention-days: 14
+
+  lighthouse:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      # The live home page as a first-time visitor on a mid-range phone with a slow connection (Lighthouse's default).
+      - name: Lighthouse (phone)
+        run: |
+          mkdir -p lh
+          npx -y lighthouse@12 https://sakets594.github.io/p2p-rps/ --quiet --chrome-flags="--headless=new" \
+            --output=html --output=json --output-path=lh/phone
+      - name: Summary
+        run: |
+          node -e '
+            const r = require("./lh/phone.report.json"); const c = r.categories, a = r.audits;
+            const s = (k) => Math.round(c[k].score * 100);
+            const md = `## Lighthouse, live home page on a phone\n\n| Performance | Accessibility | Best practices | SEO |\n|---|---|---|---|\n| ${s("performance")} | ${s("accessibility")} | ${s("best-practices")} | ${s("seo")} |\n\n` +
+              `First paint ${a["first-contentful-paint"].displayValue} · largest paint ${a["largest-contentful-paint"].displayValue} · ` +
+              `busy main thread ${a["total-blocking-time"].displayValue} · layout shift ${a["cumulative-layout-shift"].displayValue}\n`;
+            require("fs").appendFileSync(process.env.GITHUB_STEP_SUMMARY, md);'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lighthouse
+          path: lh/
+          retention-days: 30

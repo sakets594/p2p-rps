@@ -192,6 +192,7 @@ export async function createGame({session, container}) {
   let introDone = false;
   let shownRound = 0;
   const pace = {frames: 0, slow: 0}; // this round's frames and how many of them were late
+  const early = {frames: 0, slow: 0}; // the same for the first frames after the game opens
   const tweens = new Set();
   const keep = (t) => { if (t) tweens.add(t); return t; };
 
@@ -240,6 +241,12 @@ export async function createGame({session, container}) {
     if (destroyed) return;
     const now = performance.now();
     if (last?.phase === 'playing') { pace.frames++; if (app.ticker.elapsedMS > 25) pace.slow++; }
+    // The tilt is the expensive part (a retina screen ran at half speed with it). Judge early, over the first 1.5 s on
+    // screen (countdown included), and ease the arena flat then rather than waiting for a round to end.
+    if (early.frames < 90) {
+      early.frames++; if (app.ticker.elapsedMS > 25) early.slow++;
+      if (early.frames === 90 && early.slow > 9) root.classList.add('flat');
+    }
     const dt = Math.min(0.05, app.ticker.deltaMS / 1000);
     match.update(now);
     if (!last) return;

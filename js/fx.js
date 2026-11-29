@@ -120,6 +120,9 @@ export const ringProgress = (r) => Math.max(0, Math.min(1, r.age / r.life));
 
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 let canvas = null, ctx = null, parts = [], rings = [], raf = 0, last = 0;
+// The part of the canvas painted last frame (device pixels). Only that is cleared next frame: clearing the whole
+// screen-sized canvas every frame cost Firefox ~7 ms a frame while a burst was alive.
+let dirty = null;
 
 function star(r) {
   ctx.beginPath();
@@ -193,10 +196,13 @@ function frame(now) {
   parts = [...stepParticles(parts, dt), ...trails, ...chain];
   rings = stepRings(rings, dt);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  if (dirty) ctx.clearRect(dirty[0], dirty[1], dirty[2] - dirty[0], dirty[3] - dirty[1]);
   const dpr = canvas.width / innerWidth;
-  for (const r of rings) drawRing(r, dpr);
-  for (const q of parts) drawPart(q, dpr);
+  const box = [Infinity, Infinity, -Infinity, -Infinity];
+  const grow = (x, y, r) => { box[0] = Math.min(box[0], x - r); box[1] = Math.min(box[1], y - r); box[2] = Math.max(box[2], x + r); box[3] = Math.max(box[3], y + r); };
+  for (const r of rings) { if (r.age >= 0) grow(r.x * dpr, r.y * dpr, (r.r1 + r.width * 3 + 4) * dpr); drawRing(r, dpr); }
+  for (const q of parts) { grow(q.x * dpr, q.y * dpr, (q.w * 2 + 32) * dpr); drawPart(q, dpr); }
+  dirty = box[0] < box[2] ? [Math.max(0, Math.floor(box[0])), Math.max(0, Math.floor(box[1])), Math.min(canvas.width, Math.ceil(box[2])), Math.min(canvas.height, Math.ceil(box[3]))] : null;
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = 'source-over';
   if (parts.length || rings.length) raf = requestAnimationFrame(frame);
@@ -213,7 +219,7 @@ function ensureCanvas() {
     document.body.append(canvas);
     ctx = canvas.getContext('2d');
   }
-  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } // the window was resized (this also clears it)
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; dirty = null; } // the window was resized (this also clears it)
 }
 
 let warmed = false;

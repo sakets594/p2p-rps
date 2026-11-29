@@ -1,3 +1,9 @@
+## UI changes
+
+Any change to what players see (home, room, a game) follows [the house rules](.claude/skills/beautify-game/house-rules.md):
+nothing appears, disappears or jumps without a transition, nothing waits without an indicator, the layout holds still
+when content changes, and the Firefox speed rules hold.
+
 ## graphify
 
 This project has a knowledge graph at graphify-out/ with god nodes, community structure, and cross-file relationships.

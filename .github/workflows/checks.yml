@@ -1,0 +1,27 @@
+# Every push and pull request: the unit tests and the browser smoke test. Both are fast and need no network.
+name: Checks
+
+on:
+  push:
+    branches: [main, immersive-games]
+  pull_request:
+  workflow_dispatch:
+
+# The checks are independent, so each gets its own machine and they all run at the same time.
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        run: ['npm test', 'npm run smoke']
+    name: ${{ matrix.run }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      # Ubuntu 24.04 blocks the user namespaces Chrome's sandbox needs.
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - run: ${{ matrix.run }}

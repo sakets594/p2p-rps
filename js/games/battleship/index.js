@@ -10,7 +10,7 @@ import {SHIPS, SIZE, cellsOf, keyOf} from './rules.js';
 import {burstAt, fxForScenario, ringAt, screenFlash, shake, vibrate} from '../../fx.js';
 import {play} from '../../sound.js';
 import {synth} from '../../synth.js';
-import {calm, enter, gsap, stamp, titleCard, watchPace} from '../../juice.js';
+import {calm, enter, fitLines, gsap, stamp, titleCard, watchPace} from '../../juice.js';
 
 const LETTERS = 'ABCDEFGHIJ';
 const FLIGHT_MS = 560;
@@ -28,7 +28,7 @@ const TEMPLATE = `
     <button class="bs-shuffle">🔀 Shuffle</button>
     <button class="bs-ready">⚓ Lock in fleet</button>
   </div>
-  <div class="bs-enemy-wrap"><h3 class="bs-enemy-title"></h3>
+  <div class="bs-enemy-wrap" hidden><h3 class="bs-enemy-title"></h3>
     <div class="bs-radar"><div class="bs-sweep"></div><div class="bs-grid bs-enemy"></div></div>
   </div>
   <div class="bs-mine-wrap"><h3>Your fleet</h3><div class="bs-sea"><div class="bs-waves"></div><div class="bs-grid small bs-mine"></div></div></div>
@@ -115,10 +115,28 @@ export async function createGame({session, container}) {
   let seenPhase = null;
   let seenFleet = '';
   let last = null;
+  let relayingOut = false; // fading the boards out before the battle layout
   const render = (s) => {
+    // The battle starting is the one moment the layout changes (the radar takes the top): the boards fade out of
+    // sight and back in at their new places, so nothing is seen sliding or jumping.
+    const placeHidden = s.phase !== 'placing', enemyHidden = s.phase === 'placing' || s.phase === 'waiting';
+    const enemyWrap = $('.bs-enemy-wrap');
+    const relayout = () => { $('.bs-place').hidden = placeHidden; enemyWrap.hidden = enemyHidden; };
+    if (($('.bs-place').hidden !== placeHidden || enemyWrap.hidden !== enemyHidden) && !relayingOut) {
+      const boards = root.querySelectorAll('.bs-enemy-wrap, .bs-mine-wrap, .bs-place');
+      if (!last || calm()) relayout();
+      else {
+        relayingOut = true;
+        gsap.to(boards, {opacity: 0, duration: 0.18, ease: 'power1.in', onComplete: () => {
+          relayingOut = false;
+          if (!root.isConnected) return;
+          const now = last.phase; // the phase may have moved on during the fade
+          $('.bs-place').hidden = now !== 'placing'; enemyWrap.hidden = now === 'placing' || now === 'waiting';
+          gsap.to(boards, {opacity: 1, duration: 0.3, ease: 'power1.out', clearProps: 'opacity'});
+        }});
+      }
+    }
     last = s;
-    $('.bs-place').hidden = s.phase !== 'placing';
-    $('.bs-enemy-wrap').hidden = s.phase === 'placing' || s.phase === 'waiting';
     root.classList.toggle('my-turn', s.phase === 'battle' && s.myTurn && !s.pending);
 
     const shotMap = new Map(s.shots.map((x) => [keyOf(x.r, x.c), x]));
@@ -180,7 +198,8 @@ export async function createGame({session, container}) {
 
     if (seenPhase && seenPhase !== 'battle' && s.phase === 'battle') {
       play('bs.battle_start');
-      titleCard(root, {kicker: 'All hands', title: 'Battle stations!', sub: 'Sink all five ships', theme: 'neon', hold: 0.8});
+      // After the boards have switched to the battle layout (a 0.18 s fade), so the card is placed on the final layout.
+      setTimeout(() => { if (root.isConnected) titleCard(root, {kicker: 'All hands', title: 'Battle stations!', sub: 'Sink all five ships', theme: 'neon', hold: 0.8}); }, 220);
     }
     if (seenPhase === 'placing' && s.phase === 'waiting') enter(mine.filter((d) => d.classList.contains('ship')), {y: 6, scale: 0.8, stagger: 0.01, duration: 0.25});
     seenPhase = s.phase;
@@ -202,6 +221,7 @@ export async function createGame({session, container}) {
     else if (s.phase === 'battle') status.textContent = s.pending ? 'Shell away…' : s.myTurn ? 'Your shot: pick a square on the radar' : `${them} is taking aim…`;
     else if (s.won) { status.textContent = 'You sank their fleet!'; status.classList.add('win'); }
     else { status.textContent = `${them} sank your fleet`; status.classList.add('lose'); }
+    fitLines(status);
     if (status.textContent !== before) enter(status, {y: 8, duration: 0.3});
     const err = $('.bs-error');
     err.hidden = !s.error;

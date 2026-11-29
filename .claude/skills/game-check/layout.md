@@ -18,4 +18,16 @@ button (deal, ready, start) so the measurement and screenshots come from the mid
 4. **Fix**, following the Layout section of the beautify-game house rules
    ([house-rules.md](../beautify-game/house-rules.md)), and re-run.
 
+## Things that jump
+
+```bash
+node scripts/shift-check.mjs http://localhost:8000/        # PHONE=1 for a 390x844 phone, ONLY=<ids>
+```
+
+Bots play each game for 30 s while Chrome reports every layout shift: an element moving because something else
+changed size, such as a status line wrapping to another line, a score getting a digit wider, or a panel appearing in the flow.
+Animations made with transform or opacity do not count, so a well-built game scores near 0. It prints the elements
+that moved most, with how often and how far. Something that moves many times is a box that is too small for its
+content; give it fixed space (Waits and switches in the house rules). Only Alice's screen counts.
+
 After a deploy, run it against the live site as well: `node scripts/room-check.mjs https://sakets594.github.io/p2p-rps/`.

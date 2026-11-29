@@ -12,6 +12,7 @@ to run each check and how to find the cause when it fails.
 | Problem | Check | How |
 | --- | --- | --- |
 | Cut off, below the fold, too small to tap, page scrolls sideways | layout, real room, laptop + phone | [layout.md](layout.md) |
+| Text or panels jump, the board shifts when a message changes | layout shifts, bots, laptop + phone | [layout.md](layout.md) |
 | Stutter, freeze, slow | speed, Firefox, normal + retina | [speed.md](speed.md) |
 | Too loud, clipping, silent | sound, every sound through a meter | [sound.md](sound.md) |
 

@@ -2,15 +2,16 @@
 // as thick round-capped strokes (round caps/joins = smooth joints by
 // construction). Curling bends the bones toward the camera, so the projected
 // finger shortens and folds over the palm like a real fist seen from the front.
-// Same stage API as hands.js / hands3d.js.
+// Same stage API as hands.js / hands3d.js. Colours come from CSS variables on the canvas (hands-tube.css).
 
 import {burstAt, ringAt, screenFlash, shake, vibrate} from '../../fx.js';
+import {paintText} from '../../juice.js';
 import {callout} from './rules.js';
 
-const NS = 'http://www.w3.org/2000/svg';
 const BASE_Y = 140;
 const OUTLINE = 6; // extra stroke width for the outline layer
 const CURL = [1.5, 1.9, 1.2]; // per-joint bend at curl = 1 (radians)
+const VIEW = {x: 70, y: 10, w: 380, h: 330}; // the stage's drawing space; the canvas fits it like an SVG viewBox ("meet")
 
 const FINGERS = [
   {x: 62,  L: [40, 26, 20], w: 19},
@@ -29,49 +30,21 @@ const POSES = {
 };
 
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-const mk = (tag, attrs, parent) => {
-  const e = document.createElementNS(NS, tag);
-  for (const [k, v] of Object.entries(attrs ?? {})) e.setAttribute(k, v);
-  parent?.appendChild(e);
-  return e;
-};
-const pathD = (pts) => 'M' + pts.map((p) => `${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(' L');
 
+// The hands are drawn on a canvas, not as SVG: they change shape every frame while they pump, and Firefox repaints a
+// whole SVG on the CPU each time one of its paths changes, which stalled every round. A frame where nothing moved
+// draws nothing.
 class TubeHand {
-  constructor(side, defs) {
+  constructor(side) {
     this.side = side;
-    this.g = mk('g', {class: `tube-hand ${side}`});
-
-    // Layer order: outlines -> skins -> fold details -> front thumb -> cuff.
-    const L = (cls) => mk('g', {class: cls}, this.g);
-    const outlines = L('outlines'), skins = L('skins'), folds = L('folds'), front = L('front');
-
-    this.palmO = mk('rect', {x: 50, y: 126, width: 100, height: 108, rx: 32, class: 'o', 'stroke-width': OUTLINE}, outlines);
-    this.thumbBackO = mk('path', {class: 'line o', 'stroke-width': THUMB.w + OUTLINE}, outlines);
-    this.fingO = FINGERS.map((f) => mk('path', {class: 'line o', 'stroke-width': f.w + OUTLINE}, outlines));
-
-    this.palmS = mk('rect', {x: 50, y: 126, width: 100, height: 108, rx: 32, class: 's'}, skins);
-    this.thumbBackS = mk('path', {class: 'line s', 'stroke-width': THUMB.w}, skins);
-    this.fingS = FINGERS.map((f) => mk('path', {class: 'line s', 'stroke-width': f.w}, skins));
-
-    // the middle and tip bones re-drawn on top so a curled fingertip reads as folded over
-    this.fold = FINGERS.map((f) => [1, 2].map(() => ({
-      o: mk('path', {class: 'line o', 'stroke-width': f.w + OUTLINE * 0.7}, folds),
-      s: mk('path', {class: 'line s', 'stroke-width': f.w}, folds),
-    })));
-
-    this.thumbFrontO = mk('path', {class: 'line o', 'stroke-width': THUMB.w + OUTLINE}, front);
-    this.thumbFrontS = mk('path', {class: 'line s', 'stroke-width': THUMB.w}, front);
-
-    this.cuff = mk('rect', {x: 46, y: 218, width: 108, height: 64, rx: 16, class: 'cuff'}, this.g);
-
     this.cur = structuredClone(POSES.open);
     this.target = structuredClone(POSES.open);
     this.appear = 0;
     this.appearTarget = 0;
     this.resultScale = 1;
+    this.result = null;
     this.dx = this.dy = this.rot = 0; // showdown offsets: toward the middle, down, lean
-    this.draw();
+    this.box = {getBoundingClientRect: () => this.rect?.() ?? new DOMRect()}; // where bursts aim (js/fx.js reads the rect)
   }
 
   setPose(name) { this.target = structuredClone(POSES[name]); }
@@ -82,8 +55,8 @@ class TubeHand {
     this.cur.curl = this.cur.curl.map((v, i) => lerp(v, this.target.curl[i]));
     this.cur.spread = this.cur.spread.map((v, i) => lerp(v, this.target.spread[i]));
     this.cur.thumb = lerp(this.cur.thumb, this.target.thumb);
-    this.appear += (this.appearTarget - this.appear) * (1 - Math.exp(-dt * 10));
-    this.draw();
+    const a = this.appear + (this.appearTarget - this.appear) * (1 - Math.exp(-dt * 10));
+    this.appear = Math.abs(this.appearTarget - a) > 1e-4 ? a : this.appearTarget;
   }
 
   #fingerPoints(i) {
@@ -115,25 +88,53 @@ class TubeHand {
     return [p0, p1, p2];
   }
 
-  draw() {
-    FINGERS.forEach((f, i) => {
-      const pts = this.#fingerPoints(i);
-      const d = pathD(pts);
-      this.fingO[i].setAttribute('d', d);
-      this.fingS[i].setAttribute('d', d);
-      const op = smooth(0.35, 0.8, this.cur.curl[i]);
-      [[1, 2], [2, 3]].forEach(([a, b], k) => {
-        const dd = pathD([pts[a], pts[b]]);
-        const fo = this.fold[i][k];
-        fo.o.setAttribute('d', dd); fo.s.setAttribute('d', dd);
-        fo.o.style.opacity = fo.s.style.opacity = op;
-      });
-    });
+  /** Everything that changes the picture, so an unchanged frame can be skipped. */
+  key(lift) {
+    const c = this.cur;
+    return `${this.appear.toFixed(4)} ${this.resultScale} ${this.result} ${this.dx.toFixed(2)} ${this.dy.toFixed(2)} ${this.rot.toFixed(2)} ${lift.toFixed(2)} ${c.curl.map((v) => v.toFixed(4))} ${c.spread.map((v) => v.toFixed(4))} ${c.thumb.toFixed(4)}`;
+  }
 
-    const td = pathD(this.#thumbPoints());
+  /** Draw in the hand's own space, in the same layer order the SVG had: outlines, skin, fold details, front thumb, cuff. */
+  draw(ctx, col) {
+    const outline = this.result === 'win' ? col.win : col.outline;
+    const line = (pts, color, width, alpha = 1) => {
+      if (alpha <= 0) return;
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      ctx.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+      ctx.stroke();
+    };
+    ctx.lineCap = ctx.lineJoin = 'round';
+    const fingers = FINGERS.map((_, i) => this.#fingerPoints(i));
+    const thumb = this.#thumbPoints();
     const front = this.cur.thumb > 0.35;
-    for (const e of [this.thumbBackO, this.thumbBackS]) { e.setAttribute('d', td); e.style.opacity = front ? 0 : 1; }
-    for (const e of [this.thumbFrontO, this.thumbFrontS]) { e.setAttribute('d', td); e.style.opacity = front ? 1 : 0; }
+
+    ctx.beginPath(); ctx.roundRect(50, 126, 100, 108, 32);
+    ctx.fillStyle = outline; ctx.strokeStyle = outline; ctx.lineWidth = OUTLINE; ctx.fill(); ctx.stroke();
+    if (!front) line(thumb, outline, THUMB.w + OUTLINE);
+    fingers.forEach((pts, i) => line(pts, outline, FINGERS[i].w + OUTLINE));
+
+    ctx.beginPath(); ctx.roundRect(50, 126, 100, 108, 32); ctx.fillStyle = col.skin; ctx.fill();
+    if (!front) line(thumb, col.skin, THUMB.w);
+    fingers.forEach((pts, i) => line(pts, col.skin, FINGERS[i].w));
+
+    fingers.forEach((pts, i) => {
+      const op = smooth(0.35, 0.8, this.cur.curl[i]);
+      for (const [a, b] of [[1, 2], [2, 3]]) {
+        line([pts[a], pts[b]], outline, FINGERS[i].w + OUTLINE * 0.7, op);
+        line([pts[a], pts[b]], col.skin, FINGERS[i].w, op);
+      }
+    });
+    ctx.globalAlpha = 1;
+
+    if (front) { line(thumb, outline, THUMB.w + OUTLINE); line(thumb, col.skin, THUMB.w); }
+
+    ctx.beginPath(); ctx.roundRect(46, 218, 108, 64, 16);
+    ctx.fillStyle = this.side === 'me' ? col.me : col.them; ctx.fill();
+    ctx.strokeStyle = col.outline; ctx.lineWidth = col.cuffWidth; ctx.stroke();
   }
 }
 
@@ -159,13 +160,25 @@ export class HandStageTube {
     this.slow = 1;
     this.box = container;
     container.style.position = 'relative';
-    this.call = document.createElement('div'); // the big words over the hands: ROCK, PAPER, SCISSORS, SHOOT!
+    this.call = document.createElement('canvas'); // the big words over the hands: ROCK, PAPER, SCISSORS, SHOOT! (drawn once each, so the slam only scales a picture)
     this.call.className = 'rps-call';
     this.call.setAttribute('aria-hidden', 'true');
     container.append(this.call);
-    this.svg = mk('svg', {viewBox: '70 10 380 330', class: 'tube-stage', role: 'img', 'aria-label': 'Rock paper scissors hands'}, container);
+    this.svg = document.createElement('canvas'); // named svg for the effects that aim at the stage
+    this.svg.className = 'tube-stage';
+    this.svg.setAttribute('role', 'img');
+    this.svg.setAttribute('aria-label', 'Rock paper scissors hands');
+    container.append(this.svg);
+    this.ctx = this.svg.getContext('2d', {willReadFrequently: true});
+    this.layer = document.createElement('canvas'); // a faded hand is drawn whole here first, so its strokes do not show through each other
     this.hands = {me: new TubeHand('me'), them: new TubeHand('them')};
-    this.svg.append(this.hands.me.g, this.hands.them.g);
+    for (const [side, h] of Object.entries(this.hands)) h.rect = () => this.#handRect(side);
+    this.colors = null;
+    this.drawn = '';
+    this.restyle = () => { this.colors = null; this.drawn = ''; };
+    document.addEventListener('skinchange', this.restyle);
+    this.resize = new ResizeObserver(() => this.#fit());
+    this.resize.observe(this.svg);
     this.pumpT = 0;
     this.pumping = false;
     this.pending = null;
@@ -175,15 +188,73 @@ export class HandStageTube {
     loop();
   }
 
-  #place(h, side, lift) {
-    const s = Math.max(0.001, h.appear) * h.resultScale;
-    const y = 40 + 60 * (1 - h.appear) - lift + h.dy;
-    const tilt = 9 + h.rot;
-    const pivot = '100 250';
-    h.g.style.opacity = Math.min(1, h.appear * 1.6) * (h.dim ?? 1);
-    h.g.setAttribute('transform', side === 'me'
-      ? `translate(${90 + h.dx} ${y}) rotate(${tilt} ${pivot}) translate(100 250) scale(${s}) translate(-100 -250)`
-      : `translate(${430 - h.dx} ${y}) scale(-1 1) rotate(${tilt} ${pivot}) translate(100 250) scale(${s}) translate(-100 -250)`);
+  /** Stop drawing for good (the view is going away). */
+  destroy() {
+    cancelAnimationFrame(this.raf);
+    this.resize.disconnect();
+    document.removeEventListener('skinchange', this.restyle);
+  }
+
+  #fit() {
+    const r = this.svg.getBoundingClientRect();
+    const dpr = Math.min(2, devicePixelRatio || 1);
+    const w = Math.max(1, Math.round(r.width * dpr)), h = Math.max(1, Math.round(r.height * dpr));
+    if (w === this.svg.width && h === this.svg.height) return;
+    this.svg.width = this.layer.width = w;
+    this.svg.height = this.layer.height = h;
+    this.drawn = '';
+  }
+
+  /** viewBox units -> canvas pixels, centred like an SVG with preserveAspectRatio="xMidYMid meet". */
+  #view() {
+    const {width: w, height: h} = this.svg;
+    const k = Math.min(w / VIEW.w, h / VIEW.h);
+    return {k, ox: (w - VIEW.w * k) / 2 - VIEW.x * k, oy: (h - VIEW.h * k) / 2 - VIEW.y * k};
+  }
+
+  /** Roughly where a hand's palm sits on screen, for bursts and rings. */
+  #handRect(side) {
+    const r = this.svg.getBoundingClientRect();
+    const {k, ox, oy} = this.#view();
+    const px = r.width / (this.svg.width || 1); // canvas pixels -> CSS pixels
+    const h = this.hands[side];
+    const cx = side === 'me' ? 190 + h.dx : 330 - h.dx, cy = 220 + h.dy;
+    const w = 110 * k * px, hh = 160 * k * px;
+    return new DOMRect(r.left + (ox + cx * k) * px - w / 2, r.top + (oy + cy * k) * px - hh / 2, w, hh);
+  }
+
+  #readColors() {
+    const cs = getComputedStyle(this.svg);
+    const v = (name, fallback) => cs.getPropertyValue(name).trim() || fallback;
+    return {skin: v('--skin', '#f1c7a0'), outline: v('--outline', '#7a4a2a'), me: v('--me', '#4f46e5'), them: v('--them', '#e11d74'),
+      win: v('--win', '#ffc21a'), cuffWidth: parseFloat(v('--cuff-width', '3')) || 3};
+  }
+
+  #draw(lift) {
+    const key = `${this.svg.width}x${this.svg.height} ${this.hands.me.key(lift)} | ${this.hands.them.key(lift)}`;
+    if (key === this.drawn) return;
+    this.drawn = key;
+    this.colors ??= this.#readColors();
+    const {ctx, layer} = this;
+    const {k, ox, oy} = this.#view();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, this.svg.width, this.svg.height);
+    for (const [side, h] of Object.entries(this.hands)) {
+      const alpha = Math.min(1, h.appear * 1.6) * (h.dim ?? 1);
+      if (alpha <= 0.001) continue;
+      const faded = alpha < 0.999;
+      const g = faded ? layer.getContext('2d') : ctx;
+      if (faded) { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, layer.width, layer.height); }
+      // The same transform the SVG used: translate, (mirror), lean about the wrist, scale about the wrist.
+      const s = Math.max(0.001, h.appear) * h.resultScale;
+      const y = 40 + 60 * (1 - h.appear) - lift + h.dy;
+      g.setTransform(k, 0, 0, k, ox, oy);
+      if (side === 'me') g.translate(90 + h.dx, y);
+      else { g.translate(430 - h.dx, y); g.scale(-1, 1); }
+      g.translate(100, 250); g.rotate((9 + h.rot) * Math.PI / 180); g.scale(s, s); g.translate(-100, -250);
+      h.draw(g, this.colors);
+      if (faded) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = alpha; ctx.drawImage(layer, 0, 0); ctx.globalAlpha = 1; }
+    }
   }
 
   #tick() {
@@ -205,22 +276,20 @@ export class HandStageTube {
     }
     const phase = (this.pumpT % PUMP_S) / PUMP_S;
     const lift = this.pumping && !REDUCED ? 28 * (1 - Math.cos(phase * Math.PI * 2)) / 2 : 0;
-    for (const [side, h] of Object.entries(this.hands)) {
-      h.step(dt);
-      this.#place(h, side, lift);
-    }
+    for (const h of Object.values(this.hands)) h.step(dt);
+    this.#draw(lift);
   }
 
   /** Slam a word onto the stage. `size` scales the pop. */
   #callout(text, color, size = 1) {
-    this.call.textContent = text;
     this.call.style.color = color;
     this.call.style.fontSize = text.length > 12 ? 'min(5.2vw, 23px)' : 'min(8vw, 38px)'; // long lines must still fit the column
+    paintText(this.call, text);
     if (REDUCED || !this.call.animate) return;
     this.call.animate([
-      {transform: `translateX(-50%) scale(${1 + 1.4 * size})`, opacity: 0, easing: 'cubic-bezier(.2,1.4,.4,1)'},
-      {transform: 'translateX(-50%) scale(1)', opacity: 1, offset: 0.3},
-      {transform: 'translateX(-50%) scale(1)', opacity: 1},
+      {transform: `scale(${1 + 1.4 * size})`, opacity: 0, easing: 'cubic-bezier(.2,1.4,.4,1)'},
+      {transform: 'scale(1)', opacity: 1, offset: 0.3},
+      {transform: 'scale(1)', opacity: 1},
     ], {duration: 320});
   }
 
@@ -233,7 +302,8 @@ export class HandStageTube {
     this.pending = null;
     this.pumpT = 0;
     this.lastBeat = -1;
-    this.call.textContent = '';
+    this.call.getContext('2d').clearRect(0, 0, this.call.width, this.call.height);
+    this.colors = null; // seat colours and skins may have changed since the last round
     for (const h of Object.values(this.hands)) {
       h.dx = h.dy = h.rot = 0;
       h.appearTarget = 0; h.appear = 0;
@@ -245,8 +315,7 @@ export class HandStageTube {
   setResult(h, result) {
     h.resultScale = result === 'win' ? 1.1 : result === 'lose' ? 0.92 : 1;
     h.dim = result === 'lose' ? 0.55 : 1;
-    h.g.classList.toggle('win', result === 'win');
-    h.g.classList.toggle('lose', result === 'lose');
+    h.result = result;
   }
 
   async lockIn(side) {
@@ -331,10 +400,10 @@ export class HandStageTube {
       return;
     }
     const [winner, loser] = outcome === 'win' ? [me, them] : [them, me];
-    burstAt(winner.g, 'sparkle');
-    burstAt(winner.g, 'sparkle');
-    ringAt(winner.g, '#ffd84a', {count: 2, size: 0.5});
-    burstAt(loser.g, 'smoke');
+    burstAt(winner.box, 'sparkle');
+    burstAt(winner.box, 'sparkle');
+    ringAt(winner.box, '#ffd84a', {count: 2, size: 0.5});
+    burstAt(loser.box, 'smoke');
     if (outcome === 'win') { vibrate('good'); } else { vibrate('bad'); screenFlash('#ff2d2d', 0.3, 500); }
   }
 }

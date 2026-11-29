@@ -30,8 +30,10 @@ const TEMPLATE = `
     <svg class="qd-hole" viewBox="-50 -50 100 100" aria-hidden="true"><path d="M0 0 L-38 -20 M0 0 L30 -34 M0 0 L42 10 M0 0 L8 44 M0 0 L-30 30 M-20 -10 L-26 4 M16 -18 L28 -12"/><circle r="9"/></svg>
   </div>
   <p class="qd-times"></p>
-  <button class="qd-fire" type="button" aria-label="Fire" disabled>FIRE!</button>
-  <button class="qd-go" hidden></button>
+  <div class="qd-slot">
+    <button class="qd-fire" type="button" aria-label="Fire" disabled>FIRE!</button>
+    <button class="qd-go" hidden></button>
+  </div>
 </div>`;
 
 const POSES = ['s-idle', 's-ready', 's-draw', 's-fire', 's-hit', 's-misfire', 's-win'];

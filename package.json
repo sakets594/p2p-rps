@@ -11,6 +11,9 @@
     "sfx": "node scripts/sync-sfx.mjs",
     "live": "node scripts/live-p2p.mjs",
     "room-check": "node scripts/room-check.mjs",
-    "sound-check": "node scripts/sound-check.mjs"
+    "sound-check": "node scripts/sound-check.mjs",
+    "night-speed": "node scripts/night-speed.mjs",
+    "shift-check": "node scripts/shift-check.mjs",
+    "check-all": "node scripts/check-all.mjs"
   }
 }
