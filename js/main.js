@@ -42,7 +42,9 @@ function showScreen(id) {
 // Big changes of screen (home ↔ room, room ↔ game) cross-fade instead of jumping.
 function swap(update) {
   if (!document.startViewTransition || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) return update();
-  document.startViewTransition(update);
+  // A second change while one fades skips the first: the browser still runs its update but rejects `ready` with an
+  // AbortError. That is expected, so it is caught here; an error inside `update` still surfaces through `finished`.
+  document.startViewTransition(update).ready.catch(() => {});
 }
 
 /** A line with a spinner in front, for anything the player is waiting on. */
